@@ -83,7 +83,7 @@ class VideoEditingTests(SimpleTestCase):
         self.assertTrue(any('Não foi possível' in str(message) for message in request._messages))
 
     def test_forms_are_enabled_only_for_logged_in_members(self):
-        template = get_template('core/linha_tempo_midias.html')
+        template = get_template('core/videos.html')
         context = {'portal_preview': True, 'videos': videos.catalog()}
         html = template.render({**context, 'user': SimpleNamespace(is_authenticated=True)})
         self.assertIn('class="modal-content rounded-4" data-pilot-edit', html)
@@ -92,3 +92,27 @@ class VideoEditingTests(SimpleTestCase):
         public = template.render({**context, 'user': SimpleNamespace(is_authenticated=False)})
         self.assertNotIn('id="modalVideo"', public)
         self.assertNotIn('/midias/remover/video/', public)
+
+    def test_public_video_page_lists_existing_catalog_and_highlights_new_tab(self):
+        response = self.client.get('/plataforma/videos/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Primeiro')
+        self.assertContains(response, 'Segundo')
+        self.assertContains(response, 'youtube-nocookie.com/embed/dOvOjLi99WE')
+        self.assertContains(response, 'class="subnav-link active"')
+        self.assertNotContains(response, 'id="modalVideo"')
+
+    def test_activity_template_no_longer_contains_video_section(self):
+        html = get_template('core/linha_tempo_midias.html').render({
+            'portal_preview': True, 'user': SimpleNamespace(is_authenticated=True), 'videos': videos.catalog(),
+        })
+        self.assertNotIn('id="modalVideo"', html)
+        self.assertNotIn('video-card-iframe-container', html)
+        self.assertNotIn('/midias/remover/video/', html)
+
+    def test_video_writes_redirect_to_new_page(self):
+        response = adicionar_midia(self.request(), 'video')
+        self.assertEqual(response.url, '/plataforma/videos/')
+        identity = videos.catalog()[-1]['removal_id']
+        response = remover_midia(self.request('remover', identity), 'video', int(identity))
+        self.assertEqual(response.url, '/plataforma/videos/')
