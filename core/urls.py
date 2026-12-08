@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
 from core.views import main_views
+from core.views.midias import pagina_videos
 
 urlpatterns = [
     # Navegação Principal
@@ -44,6 +45,7 @@ urlpatterns = [
     # Mídias e Formações
     path('formacoes/', views.formacoes, name='formacoes'),
     path('midias/', views.midias, name='midias'),
+    path('videos/', pagina_videos, name='pagina_videos'),
     path('midias/adicionar/<str:tipo>/', views.adicionar_midia, name='adicionar_midia'),
     path('midias/remover/<str:tipo>/<int:index>/', views.remover_midia, name='remover_midia'),
 
