@@ -3,7 +3,7 @@ import logging
 import os
 import tempfile
 import uuid
-from datetime import date
+from datetime import date, time
 from pathlib import Path
 
 from django.conf import settings
@@ -11,6 +11,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
+from django.http import HttpResponseForbidden, JsonResponse
+from cloudpilot.schedule_access import owner_id, can_manage
 from ..models import Local, Atividade, EscalaTrabalho, NotaCalendario
 from ..forms import LocalForm, AtividadeForm, EscalaForm
 
@@ -99,6 +101,7 @@ def pagina_escala(request):
     dias = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira']
     turnos_por_dia = {dia: {'Manhã': [], 'Tarde': []} for dia in dias}
     for escala in escalas.filter(dia_semana__in=dias):
+        escala.pode_editar = can_manage(request.user, escala)
         turnos_por_dia[escala.dia_semana].setdefault(escala.turno, []).append(escala)
 
     calendario_eventos = []
@@ -123,20 +126,39 @@ def pagina_escala(request):
         'calendario_eventos': calendario_eventos,
         'calendario_erro': calendario_erro,
         'categorias_notas': CALENDAR_NOTE_CATEGORIES,
+        'pode_criar_escala': request.user.is_authenticated and (request.user.is_superuser or owner_id(request.user) is not None),
     }
     return render(request, 'core/escala.html', context)
 
 @login_required
 def cadastrar_escala(request, escala_id=None):
     escala = get_object_or_404(EscalaTrabalho, pk=escala_id) if escala_id is not None else None
+    integrante_id = owner_id(request.user)
+    if not request.user.is_superuser:
+        if integrante_id is None or (escala is not None and not can_manage(request.user, escala)):
+            return HttpResponseForbidden('Você pode alterar apenas os seus horários. Solicite ao administrador o vínculo da sua conta, se necessário.')
+        if request.method == 'POST' and request.POST.get('integrante') not in (None, '', str(integrante_id)):
+            return HttpResponseForbidden('Você pode cadastrar ou editar apenas os seus horários.')
     if request.method == 'POST':
         form = EscalaForm(request.POST, instance=escala)
+        if not request.user.is_superuser:
+            form.fields['integrante'].queryset = form.fields['integrante'].queryset.filter(pk=integrante_id)
+            form.fields['integrante'].disabled = True
+            form.initial['integrante'] = integrante_id
         if form.is_valid():
-            form.save()
+            if escala is not None and not request.user.is_superuser:
+                if not EscalaTrabalho.objects.filter(pk=escala.pk, integrante_id=integrante_id).update(**form.cleaned_data):
+                    return HttpResponseForbidden('Este horário não pertence mais à sua conta. Atualize a página.')
+            else:
+                form.save()
             messages.success(request, "Escala salva com sucesso!")
             return redirect('pagina_escala')
     else:
         form = EscalaForm(instance=escala)
+        if not request.user.is_superuser:
+            form.fields['integrante'].queryset = form.fields['integrante'].queryset.filter(pk=integrante_id)
+            form.fields['integrante'].disabled = True
+            form.initial['integrante'] = integrante_id
 
     return render(request, 'core/form_escala.html', {'form': form, 'editando': escala is not None})
 
@@ -145,9 +167,35 @@ def cadastrar_escala(request, escala_id=None):
 @require_POST
 def deletar_escala(request, escala_id):
     escala = get_object_or_404(EscalaTrabalho, pk=escala_id)
-    escala.delete()
+    if not can_manage(request.user, escala):
+        return HttpResponseForbidden('Você pode excluir apenas os seus horários.')
+    queryset = EscalaTrabalho.objects.filter(pk=escala.pk)
+    if not request.user.is_superuser:
+        queryset = queryset.filter(integrante_id=owner_id(request.user))
+    queryset.delete()
     messages.warning(request, "Horário removido da escala com sucesso.")
     return redirect('pagina_escala')
+
+
+@login_required
+@require_POST
+def mover_escala(request, escala_id):
+    escala = get_object_or_404(EscalaTrabalho, pk=escala_id)
+    if not can_manage(request.user, escala):
+        return JsonResponse({'error': 'Você pode mover apenas os seus horários.'}, status=403)
+    dia = request.POST.get('dia_semana')
+    turno = request.POST.get('turno')
+    if dia not in [day for day, _ in EscalaTrabalho.DIAS_SEMANA[:5]] or turno not in ('Manhã', 'Tarde'):
+        return JsonResponse({'error': 'Escolha um dia útil e o turno da manhã ou tarde.'}, status=400)
+    changes = {'dia_semana': dia, 'turno': turno}
+    if turno != escala.turno:
+        changes['horario_inicio'], changes['horario_fim'] = (time(8), time(12)) if turno == 'Manhã' else (time(14), time(18))
+    queryset = EscalaTrabalho.objects.filter(pk=escala.pk)
+    if not request.user.is_superuser:
+        queryset = queryset.filter(integrante_id=owner_id(request.user))
+    if not queryset.update(**changes):
+        return JsonResponse({'error': 'O horário mudou. Atualize a página.'}, status=409)
+    return JsonResponse({'ok': True})
 
 
 @login_required

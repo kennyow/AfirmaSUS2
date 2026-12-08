@@ -2,6 +2,7 @@ from django.urls import path
 from . import views
 from core.views import main_views
 from core.views.midias import pagina_videos
+from core.views.management_views import mover_escala
 
 urlpatterns = [
     # Navegação Principal
@@ -37,6 +38,7 @@ urlpatterns = [
     path('atividade/nova/', views.cadastrar_atividade, name='cadastrar_atividade'),
     path('escala/nova/', views.cadastrar_escala, name='cadastrar_escala'),
     path('escala/<int:escala_id>/editar/', views.cadastrar_escala, name='editar_escala'),
+    path('escala/<int:escala_id>/mover/', mover_escala, name='mover_escala'),
     path('escala/deletar/<int:escala_id>/', views.deletar_escala, name='deletar_escala'),
     path('escala/notas/adicionar/', views.adicionar_nota_calendario, name='adicionar_nota_calendario'),
     path('escala/notas/<str:note_id>/deletar/', views.deletar_nota_calendario, name='deletar_nota_calendario'),

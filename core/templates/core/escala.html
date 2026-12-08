@@ -1,9 +1,18 @@
 {% extends 'core/base.html' %}
+{% load static %}
 
 {% block title %}Escala e Calendário - AfirmaSUS-JP{% endblock %}
 
 {% block extra_head %}
 <style>
+    .weekly-turn[data-shift-drop] { min-height: 7rem; transition: background-color .15s, outline-color .15s; }
+    .weekly-turn.kanban-over { outline: 2px dashed #481859; outline-offset: -2px; background: #eee5f2; }
+    .weekly-shift-card[draggable="true"] { cursor: grab; user-select: none; }
+    .weekly-shift-card.kanban-dragging { opacity: .45; }
+    .shift-drag-handle { touch-action: none; cursor: grab; padding: .15rem .35rem; font-size: 1.2rem; color: #481859; }
+    .weekly-shift-card .weekly-shift-header { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+    .weekly-shift-card .weekly-shift-header > strong { grid-row: 2; min-width: 0; }
+    .weekly-shift-card .weekly-shift-actions { grid-row: 1; justify-self: end; }
     .schedule-layout {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(18rem, 31%);
@@ -160,20 +169,26 @@
 </div>
 
 <div class="schedule-layout">
+{% if pode_criar_escala %}
+<div class="visually-hidden" id="kanban-security">{% csrf_token %}</div>
+{% endif %}
 <div class="card card-custom p-2 schedule-board" tabindex="0" role="region" aria-label="Escala semanal de segunda a sexta">
+    {% if pode_criar_escala %}<p class="small text-muted mb-2">{% if user.is_superuser %}Arraste os cartões entre os dias e turnos.{% else %}Arraste o seu cartão entre os dias e turnos. Você também pode usar o botão de edição.{% endif %}</p>{% endif %}
+    <div id="kanban-feedback" role="status" aria-live="polite"></div>
     <div class="weekly-schedule-grid">
         {% for dia, turnos in turnos_por_dia.items %}
             <div class="border rounded bg-light h-100 weekly-day-card">
                 <h6 class="fw-bold text-secondary border-bottom pb-2 weekly-day-title">{{ dia }}</h6>
                 {% for turno, lista_escalas in turnos.items %}
-                    <section class="weekly-turn" aria-label="{{ dia }} — {{ turno }}">
+                    <section class="weekly-turn" aria-label="{{ dia }} — {{ turno }}" {% if turno == 'Manhã' or turno == 'Tarde' %}data-shift-drop data-day="{{ dia }}" data-turn="{{ turno }}"{% endif %}>
                         <h6 class="small fw-semibold mb-2">{{ turno }}</h6>
                         {% for item in lista_escalas %}
-                            <div class="mb-2 rounded shadow-sm border-start border-4 {% if turno == 'Manhã' %}weekly-shift-morning border-warning{% elif turno == 'Tarde' %}weekly-shift-afternoon border-primary{% else %}bg-white border-primary{% endif %} weekly-shift-card">
+                            <div class="mb-2 rounded shadow-sm border-start border-4 {% if turno == 'Manhã' %}weekly-shift-morning border-warning{% elif turno == 'Tarde' %}weekly-shift-afternoon border-primary{% else %}bg-white border-primary{% endif %} weekly-shift-card" {% if item.pode_editar %}draggable="true" data-shift-id="{{ item.pk }}" data-move-url="{% url 'mover_escala' item.pk %}" data-day="{{ dia }}" data-turn="{{ turno }}"{% endif %}>
                                 <div class="weekly-shift-header">
                                     <strong class="text-dark small">{{ item.integrante.nome }}</strong>
-                                    {% if user.is_superuser or user.is_authenticated and not portal_preview %}
+                                    {% if item.pode_editar %}
                                         <div class="weekly-shift-actions">
+                                            <span class="shift-drag-handle" data-shift-handle title="Arrastar horário" aria-hidden="true">⠿</span>
                                             <a href="{% url 'editar_escala' item.pk %}" class="btn btn-outline-primary weekly-shift-action"
                                                data-pilot-edit title="Editar horário" aria-label="Editar horário">
                                                 <i class="fa-solid fa-pen" aria-hidden="true"></i>
@@ -205,12 +220,14 @@
 </div>
 
 <aside class="schedule-calendar" aria-label="Calendário de Atividades">
-    {% if user.is_superuser or user.is_authenticated and not portal_preview %}
+    {% if pode_criar_escala %}
         <div class="d-flex flex-wrap gap-2 mb-2">
+            {% if user.is_superuser or not portal_preview %}
             {% if not calendario_erro %}
                 <button type="button" class="btn btn-primary btn-sm" id="open-calendar-note-modal">
                     + Adicionar nota
                 </button>
+            {% endif %}
             {% endif %}
             <a href="{% url 'cadastrar_escala' %}" class="btn btn-sm schedule-new-shift" data-pilot-edit>+ Nova Escala</a>
         </div>
@@ -319,6 +336,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{% if pode_criar_escala %}<script src="{% static 'core/escalas-kanban.js' %}" defer></script>{% endif %}
 {% if not calendario_erro %}
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales-all.global.min.js"></script>
@@ -434,4 +452,3 @@
 </script>
 {% endif %}
 {% endblock %}
-

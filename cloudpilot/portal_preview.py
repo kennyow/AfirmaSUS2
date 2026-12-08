@@ -34,6 +34,11 @@ class PortalPreviewMiddleware(MiddlewareMixin):
         if (request.resolver_match.url_name in {'cadastrar_local', 'editar_local'}
                 and request.method in ('GET', 'HEAD', 'POST')):
             return None
+        if (request.resolver_match.url_name in {'cadastrar_escala', 'editar_escala'}
+                and request.method in ('GET', 'HEAD', 'POST')):
+            return None
+        if request.resolver_match.url_name in {'deletar_escala', 'mover_escala'} and request.method == 'POST':
+            return None
         if (request.method == 'POST'
                 and request.resolver_match.url_name in {'adicionar_midia', 'remover_midia'}
                 and view_kwargs.get('tipo') in {'timeline_dinamica', 'video'}):
