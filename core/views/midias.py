@@ -150,12 +150,12 @@ def midias(request):
         
         # Converte a URL da foto (se for Google Drive/web)
         foto_convertida = converter_link_drive(raw_foto) if raw_foto else ""
+        from urllib.parse import urlsplit
+        if urlsplit(foto_convertida).hostname in {'canva.com', 'www.canva.com', 'padlet.com', 'www.padlet.com'}:
+            foto_convertida = ''
         
-        # Tenta pegar foto do campo ou do link do slide
-        if not foto_convertida and raw_link:
-            foto_convertida = converter_link_drive(raw_link)
-
-        item_copy['foto_url'] = foto_convertida if ('lh3.googleusercontent' in foto_convertida or foto_convertida.startswith('http')) else ''
+        # Presentation pages are HTML, not cover images. Accept explicit media only.
+        item_copy['foto_url'] = foto_convertida if foto_convertida.startswith(('https://', 'http://', settings.STATIC_URL)) else ''
         item_copy['link_url'] = raw_link
         apresentacoes.append(item_copy)
 
