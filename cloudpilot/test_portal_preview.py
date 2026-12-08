@@ -95,11 +95,46 @@ class PortalPreviewTests(TestCase):
         local.refresh_from_db()
         self.assertEqual(local.nome, 'Local revisado')
         self.client.force_login(self.member)
-        self.assertEqual(self.client.post(edit, data).status_code, 403)
+        self.assertEqual(self.client.get(edit).status_code, 200)
+        self.assertRedirects(self.client.post(edit, {**data, 'nome': 'Revisado pelo membro'}), reverse('pagina_mapa'))
+        local.refresh_from_db()
+        self.assertEqual(local.nome, 'Revisado pelo membro')
+
+    def test_member_can_create_map_location(self):
+        self.client.force_login(self.member)
+        self.assertContains(self.client.get(reverse('cadastrar_local')), 'Cadastrar Novo Local')
+        data = {'nome': 'Local cadastrado pelo membro', 'categoria': 'Saúde', 'lat': '-7.13', 'lon': '-34.85'}
+        self.assertRedirects(self.client.post(reverse('cadastrar_local'), data), reverse('pagina_mapa'))
+        self.assertTrue(Local.objects.filter(nome=data['nome']).exists())
+
+    def test_public_cannot_open_or_save_map_forms(self):
+        local = Local.objects.create(nome='Preservado', lat=-7, lon=-34)
+        for name, args in (('cadastrar_local', []), ('editar_local', [local.pk])):
+            url = reverse(name, args=args)
+            with self.subTest(route=name):
+                self.assertEqual(self.client.get(url).status_code, 302)
+                self.assertEqual(self.client.post(url, {'nome': 'Não salvar', 'categoria': 'Saúde', 'lat': '-7', 'lon': '-34'}).status_code, 302)
+        local.refresh_from_db()
+        self.assertEqual(local.nome, 'Preservado')
+        self.assertEqual(Local.objects.count(), 1)
+
+    def test_member_map_write_requires_csrf_and_valid_form(self):
+        from django.test import Client
+        self.client.force_login(self.member)
+        response = self.client.post(reverse('cadastrar_local'), {'nome': 'Inválido'})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['form'].errors)
+        self.assertEqual(Local.objects.count(), 0)
+        protected = Client(enforce_csrf_checks=True)
+        protected.force_login(self.member)
+        self.assertEqual(protected.post(reverse('cadastrar_local'), {
+            'nome': 'Sem token', 'categoria': 'Saúde', 'lat': '-7', 'lon': '-34',
+        }).status_code, 403)
+        self.assertEqual(Local.objects.count(), 0)
 
     @patch('core.forms.default_storage')
     def test_uploaded_photo_replaces_link_on_map(self, storage):
-        self.client.force_login(self.admin)
+        self.client.force_login(self.member)
         local = Local.objects.create(nome='Local de teste', lat=-7, lon=-34)
         storage.url.return_value = 'https://media.example.test/locais/foto.png'
         response = self.client.post(reverse('editar_local', args=[local.pk]), {
