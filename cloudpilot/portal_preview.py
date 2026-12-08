@@ -13,7 +13,7 @@ from django.utils.deprecation import MiddlewareMixin
 
 PUBLIC_PAGES = frozenset({
     'home', 'pagina_mapa', 'pagina_escala', 'equipe_informacoes',
-    'formacoes', 'midias', 'levantamento_estatistico',
+    'formacoes', 'midias', 'pagina_videos', 'levantamento_estatistico',
 })
 READ_ONLY_PAGES = PUBLIC_PAGES | {'atas', 'fila_atas', 'lembretes_atas'}
 EDITABLE_PAGES = frozenset({
