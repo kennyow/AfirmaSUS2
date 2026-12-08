@@ -40,7 +40,8 @@ class PortalPreviewTests(TestCase):
         self.assertEqual(self.client.get(reverse('atas')).status_code, 302)
         self.client.force_login(self.member)
         self.assertEqual(self.client.get('/plataforma/').status_code, 200)
-        self.assertEqual(self.client.get(reverse('atas')).status_code, 403)
+        for name in ('atas', 'fila_atas', 'lembretes_atas', 'nova_ata'):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 200)
 
     def test_post_and_legacy_get_deletion_are_blocked(self):
         self.client.force_login(self.admin)
@@ -183,7 +184,27 @@ class PortalPreviewTests(TestCase):
         self.assertEqual(ata.titulo, 'Ata revisada')
         self.assertEqual(ata.criada_por, self.admin)
         self.client.force_login(self.member)
-        self.assertEqual(self.client.post(edit, data).status_code, 403)
+        self.assertEqual(self.client.post(edit, data).status_code, 302)
+        ata.refresh_from_db()
+        self.assertEqual(ata.atualizada_por, self.member)
+
+    def test_minutes_access_and_deletion_require_login_and_csrf(self):
+        from django.test import Client
+        for name in ('atas', 'fila_atas', 'lembretes_atas', 'nova_ata'):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 302)
+        ata = AtaReuniao.objects.create(titulo='Teste', data='2026-11-06', conteudo=_conteudo_vazio(), criada_por=self.admin, atualizada_por=self.admin)
+        delete = reverse('excluir_ata', args=[ata.pk])
+        self.assertEqual(self.client.post(delete).status_code, 302)
+        self.assertTrue(AtaReuniao.objects.filter(pk=ata.pk).exists())
+        self.client.force_login(self.member)
+        for name in ('atas', 'fila_atas', 'lembretes_atas', 'nova_ata'):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.member)
+        self.assertEqual(csrf_client.post(delete).status_code, 403)
+        self.assertEqual(self.client.get(delete).status_code, 405)
+        self.assertEqual(self.client.post(delete).status_code, 302)
+        self.assertFalse(AtaReuniao.objects.filter(pk=ata.pk).exists())
 
     def test_admin_can_queue_and_export_minutes_in_preview(self):
         self.client.force_login(self.admin)
@@ -204,9 +225,9 @@ class PortalPreviewTests(TestCase):
         ata.refresh_from_db()
         self.assertIsNotNone(ata.exportada_em)
         self.client.force_login(self.member)
-        self.assertEqual(self.client.post(exportar, data).status_code, 403)
+        self.assertEqual(self.client.post(exportar, data).status_code, 200)
 
-    def test_only_admin_can_complete_a_minutes_reminder(self):
+    def test_member_can_complete_a_minutes_reminder(self):
         content = _conteudo_vazio()
         content['acoes'] = [{'id': 'acao-1', 'lembrete': {'data': '2026-11-06'}}]
         ata = AtaReuniao.objects.create(
@@ -215,8 +236,6 @@ class PortalPreviewTests(TestCase):
         )
         concluir = reverse('concluir_acao_ata', args=[ata.pk, 'acao-1'])
         self.client.force_login(self.member)
-        self.assertEqual(self.client.post(concluir).status_code, 403)
-        self.client.force_login(self.admin)
         self.assertEqual(self.client.get(concluir).status_code, 405)
         response = self.client.post(concluir, follow=True)
         self.assertContains(response, 'Ata com lembrete')
@@ -239,3 +258,4 @@ class PortalPreviewTests(TestCase):
         self.assertEqual(NotaCalendario.objects.count(), 1)
         self.client.force_login(self.member)
         self.assertEqual(self.client.post(edit, data).status_code, 403)
+

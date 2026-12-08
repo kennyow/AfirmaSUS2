@@ -163,7 +163,7 @@
                                         {% if ata.na_fila %}Remover da fila{% else %}Pôr na fila{% endif %}
                                     </button>
                                 </form>
-                                <form method="post" action="{% url 'excluir_ata' ata.pk %}" data-confirm-delete>
+                                <form method="post" data-pilot-edit action="{% url 'excluir_ata' ata.pk %}" data-confirm-delete>
                                     {% csrf_token %}
                                     <button class="btn btn-outline-danger btn-sm" type="submit">Excluir</button>
                                 </form>
@@ -186,3 +186,4 @@
 </div>
 <script src="{% static 'core/atas.js' %}" defer></script>
 {% endblock %}
+

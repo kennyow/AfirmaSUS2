@@ -31,6 +31,22 @@ class PortalPreviewMiddleware(MiddlewareMixin):
             return None
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path(), settings.LOGIN_URL)
+        minutes_methods = {
+            'atas': ('GET', 'HEAD'),
+            'fila_atas': ('GET', 'HEAD'),
+            'lembretes_atas': ('GET', 'HEAD'),
+            'nova_ata': ('GET', 'HEAD', 'POST'),
+            'editar_ata': ('GET', 'HEAD', 'POST'),
+            'excluir_ata': ('POST',),
+            'alterar_fila_ata': ('POST',),
+            'exportar_atas': ('POST',),
+            'concluir_acao_ata': ('POST',),
+        }
+        if request.resolver_match.url_name in minutes_methods:
+            allowed = minutes_methods[request.resolver_match.url_name]
+            if request.method in allowed:
+                return None
+            return HttpResponse(status=405, headers={'Allow': ', '.join(allowed)})
         if (request.resolver_match.url_name in {'cadastrar_local', 'editar_local'}
                 and request.method in ('GET', 'HEAD', 'POST')):
             return None
@@ -96,3 +112,4 @@ def statistics(request):
         'grafico_linha_html': render_to_string('cloudpilot/preview_chart.html', {'chart_id': 'preview-monthly', 'data': line, 'kind': 'line'}) if dates else '',
         'grafico_rosca_html': render_to_string('cloudpilot/preview_chart.html', {'chart_id': 'preview-categories', 'data': pie, 'kind': 'pie'}) if categories else '',
     })
+
