@@ -141,10 +141,6 @@ def excluir_formacao(request, pk):
 
 def midias(request):
     apresentacoes_raw = ler_json(APRESENTACOES_PATH)
-    videos_raw = ler_json(VIDEOS_PATH)
-    if getattr(settings, 'PORTAL_PREVIEW', False):
-        from cloudpilot.videos import catalog
-        videos_raw = catalog()
     # 2. Slides / Apresentações
     apresentacoes = []
     for item in apresentacoes_raw:
@@ -163,6 +159,20 @@ def midias(request):
         item_copy['link_url'] = raw_link
         apresentacoes.append(item_copy)
 
+    atividades = ordenar_atividades_timeline(ler_json(TIMELINE_PATH))
+    linha_tempo_dinamica = ler_linha_tempo_dinamica()
+    return render(request, 'core/linha_tempo_midias.html', {
+        'apresentacoes': apresentacoes,
+        'gallery_albums': album_cards() if getattr(settings, 'PORTAL_PREVIEW', False) else [],
+        'atividades_timeline': atividades,
+        'eventos_timeline_dinamica': linha_tempo_dinamica['events'],
+    })
+
+def pagina_videos(request):
+    videos_raw = ler_json(VIDEOS_PATH)
+    if getattr(settings, 'PORTAL_PREVIEW', False):
+        from cloudpilot.videos import catalog
+        videos_raw = catalog()
     # 3. Vídeos da Comunidade
     videos = []
     for item in videos_raw:
@@ -174,15 +184,8 @@ def midias(request):
         item_copy['embed_url'] = f"https://www.youtube-nocookie.com/embed/{y_id}" if y_id else raw_url
         videos.append(item_copy)
 
-    atividades = ordenar_atividades_timeline(ler_json(TIMELINE_PATH))
-    linha_tempo_dinamica = ler_linha_tempo_dinamica()
-    return render(request, 'core/linha_tempo_midias.html', {
-        'apresentacoes': apresentacoes,
-        'gallery_albums': album_cards() if getattr(settings, 'PORTAL_PREVIEW', False) else [],
-        'videos': videos,
-        'atividades_timeline': atividades,
-        'eventos_timeline_dinamica': linha_tempo_dinamica['events'],
-    })
+    return render(request, 'core/videos.html', {'videos': videos})
+
 
 @login_required
 def adicionar_midia(request, tipo):
@@ -222,10 +225,10 @@ def adicionar_midia(request, tipo):
                     raise forms.ValidationError('Link de vídeo inválido.')
             except forms.ValidationError:
                 messages.error(request, 'Informe um link válido de vídeo do YouTube.')
-                return redirect('midias')
+                return redirect('pagina_videos')
             if not titulo or len(titulo) > 200:
                 messages.error(request, 'Informe um título de até 200 caracteres.')
-                return redirect('midias')
+                return redirect('pagina_videos')
             item = {'titulo': titulo, 'url': link, 'descricao': descricao.strip()}
             try:
                 if getattr(settings, 'PORTAL_PREVIEW', False):
@@ -352,7 +355,7 @@ def adicionar_midia(request, tipo):
             messages.success(request, 'Evento adicionado à Linha do Tempo Dinâmica.')
 
     return redirect(
-        'midias' if tipo in ['timeline', 'timeline_dinamica', 'slide', 'apresentacao', 'video'] else 'formacoes'
+        'pagina_videos' if tipo == 'video' else ('midias' if tipo in ['timeline', 'timeline_dinamica', 'slide', 'apresentacao'] else 'formacoes')
     )
 
 @login_required
@@ -362,7 +365,7 @@ def remover_midia(request, tipo, index):
             idx = int(index)
         except ValueError:
             return redirect(
-                'midias' if tipo in ['timeline', 'timeline_dinamica', 'slide', 'apresentacao', 'video'] else 'formacoes'
+                'pagina_videos' if tipo == 'video' else ('midias' if tipo in ['timeline', 'timeline_dinamica', 'slide', 'apresentacao'] else 'formacoes')
             )
 
         if tipo == 'formacao':
@@ -390,7 +393,7 @@ def remover_midia(request, tipo, index):
                         messages.success(request, 'Vídeo removido.')
                     else:
                         messages.error(request, 'Vídeo não encontrado. Atualize a página.')
-                return redirect('midias')
+                return redirect('pagina_videos')
             videos = ler_json(VIDEOS_PATH)
             if 0 <= idx < len(videos):
                 videos.pop(idx)
@@ -417,5 +420,5 @@ def remover_midia(request, tipo, index):
                 salvar_json(DYNAMIC_TIMELINE_PATH, linha_tempo)
 
     return redirect(
-        'midias' if tipo in ['timeline', 'timeline_dinamica', 'slide', 'apresentacao', 'video'] else 'formacoes'
+        'pagina_videos' if tipo == 'video' else ('midias' if tipo in ['timeline', 'timeline_dinamica', 'slide', 'apresentacao'] else 'formacoes')
     )
