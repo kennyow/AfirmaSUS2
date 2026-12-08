@@ -8,7 +8,7 @@
     .slide-thumb-container {
         width: 100%;
         height: 200px;
-        background: linear-gradient(135deg, #481859 0%, #2c1234 100%);
+        background: #f4f6f9;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -21,7 +21,7 @@
     .slide-thumb-img {
         width: 100%;
         height: 100%;
-        object-fit: cover;
+        object-fit: contain;
     }
 
     {% include 'core/carrossel_estilo.html' %}
@@ -299,11 +299,11 @@
                 <div class="card h-100 shadow-sm border-0 rounded-4 overflow-hidden">
                     <div class="slide-thumb-container">
                         {% if item.foto_url %}
-                            <img src="{{ item.foto_url }}" class="slide-thumb-img" alt="{{ item.titulo }}">
+                            <img src="{{ item.foto_url }}" class="slide-thumb-img" alt="Capa de {{ item.titulo }}" loading="lazy" decoding="async">
                         {% else %}
-                            <i class="fas fa-file-powerpoint text-white opacity-75 fa-3x mb-2"></i>
+                            <i class="fas fa-file-powerpoint text-secondary opacity-75 fa-3x mb-2"></i>
                             <span class="badge bg-white text-dark fw-bold px-3 py-1 shadow-sm mb-1">Apresentação</span>
-                            <small class="text-white-50 px-2 text-truncate w-100">{{ item.titulo }}</small>
+                            <small class="text-secondary px-2 text-truncate w-100">{{ item.titulo }}</small>
                         {% endif %}
                     </div>
 
