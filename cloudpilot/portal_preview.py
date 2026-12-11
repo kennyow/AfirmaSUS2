@@ -31,6 +31,8 @@ class PortalPreviewMiddleware(MiddlewareMixin):
             return None
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path(), settings.LOGIN_URL)
+        if request.resolver_match.url_name == 'adicionar_instagram' and request.method in ('GET', 'HEAD', 'POST'):
+            return None
         minutes_methods = {
             'atas': ('GET', 'HEAD'),
             'fila_atas': ('GET', 'HEAD'),

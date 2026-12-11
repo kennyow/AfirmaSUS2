@@ -1,0 +1,19 @@
+{% extends 'core/base.html' %}
+{% block title %}Adicionar publicação do Instagram - AfirmaSUS-JP{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width:650px">
+ <section class="card card-body border-0 shadow-sm rounded-4 p-4">
+  <h3 class="fw-bold mb-3">Adicionar publicação</h3>
+  <p class="text-muted">Cole o link de uma publicação ou Reel do @afirmasusjp. O conteúdo precisa ser público e permitir incorporação.</p>
+  <form method="post" data-pilot-edit>
+   {% csrf_token %}{{ form.as_p }}
+   <p class="small text-muted">O conteúdo continua hospedado no Instagram. Links de compartilhamento com parâmetros são aceitos; salve apenas publicações que deseja exibir publicamente.</p>
+   <div class="d-flex justify-content-between gap-3 mt-4">
+    <a href="/#afirmasus-instagram" class="btn btn-outline-secondary">Cancelar</a>
+    <button class="btn text-white" style="background:#481859" type="submit">Adicionar publicação</button>
+   </div>
+  </form>
+ </section>
+</div>
+{% endblock %}
+

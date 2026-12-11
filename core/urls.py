@@ -3,8 +3,10 @@ from . import views
 from core.views import main_views
 from core.views.midias import pagina_videos
 from core.views.management_views import mover_escala
+from cloudpilot.instagram import add_publication
 
 urlpatterns = [
+    path('instagram/adicionar/', add_publication, name='adicionar_instagram'),
     # Navegação Principal
     path('', views.home, name='home'),
     path('mapa/', views.mapa_territorio, name='pagina_mapa'),
@@ -57,3 +59,4 @@ urlpatterns = [
 
     path('minha-nova-aba/', main_views.nova_aba_view, name='nome_da_sua_aba'),
 ]
+

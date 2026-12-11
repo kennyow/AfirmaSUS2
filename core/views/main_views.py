@@ -83,7 +83,18 @@ def home(request):
         logging.getLogger(__name__).exception('Não foi possível carregar o resumo do calendário.')
         calendario_erro = True
 
+    from cloudpilot.instagram import catalog as instagram_catalog
+    instagram_erro = False
+    try:
+        instagram_publicacoes = instagram_catalog()
+    except Exception:
+        logging.getLogger(__name__).exception('Não foi possível carregar o catálogo do Instagram.')
+        instagram_publicacoes = []
+        instagram_erro = True
+
     contexto = {
+        'instagram_publicacoes': instagram_publicacoes,
+        'instagram_erro': instagram_erro,
         'atividades_calendario': atividades_calendario,
         'calendario_erro': calendario_erro,
         'atividades_timeline': atividades_timeline,
@@ -447,3 +458,4 @@ def atualizar_indicadores(request):
             print(f"Erro ao salvar indicadores: {e}")
 
     return redirect('levantamento_estatistico')
+
